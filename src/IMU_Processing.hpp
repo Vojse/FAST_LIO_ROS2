@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <cmath>
 #include <math.h>
 #include <deque>
@@ -238,6 +239,18 @@ void ImuProcess::UndistortPcl(const MeasureGroup &meas, esekfom::esekf<state_ikf
   double dt = 0;
 
   input_ikfom in;
+  in.acc << v_imu.back()->linear_acceleration.x,
+            v_imu.back()->linear_acceleration.y,
+            v_imu.back()->linear_acceleration.z;
+  in.acc = in.acc * G_m_s2 / mean_acc.norm();
+  in.gyro << v_imu.back()->angular_velocity.x,
+             v_imu.back()->angular_velocity.y,
+             v_imu.back()->angular_velocity.z;
+  Q.block<3, 3>(0, 0).diagonal() = cov_gyr;
+  Q.block<3, 3>(3, 3).diagonal() = cov_acc;
+  Q.block<3, 3>(6, 6).diagonal() = cov_bias_gyr;
+  Q.block<3, 3>(9, 9).diagonal() = cov_bias_acc;
+
   for (auto it_imu = v_imu.begin(); it_imu < (v_imu.end() - 1); it_imu++)
   {
     auto &&head = *(it_imu);
@@ -268,6 +281,8 @@ void ImuProcess::UndistortPcl(const MeasureGroup &meas, esekfom::esekf<state_ikf
     {
       dt = tail_stamp - head_stamp;
     }
+    if (dt > 0.1) dt = 0.05;
+    if (dt < 0.0) dt = 0.0;
     
     in.acc = acc_avr;
     in.gyro = angvel_avr;
@@ -290,12 +305,17 @@ void ImuProcess::UndistortPcl(const MeasureGroup &meas, esekfom::esekf<state_ikf
   }
 
   /*** calculated the pos and attitude prediction at the frame-end ***/
-  double note = pcl_end_time > imu_end_time ? 1.0 : -1.0;
-  dt = note * (pcl_end_time - imu_end_time);
-  kf_state.predict(dt, Q, in);
+  if (pcl_end_time > imu_end_time)
+  {
+    dt = std::min(pcl_end_time - imu_end_time, 0.05);
+    kf_state.predict(dt, Q, in);
+  }
   
   imu_state = kf_state.get_x();
-  last_imu_ = meas.imu.back();
+  if (!meas.imu.empty())
+  {
+    last_imu_ = meas.imu.back();
+  }
   last_lidar_end_time_ = pcl_end_time;
 
   /*** undistort each lidar point (backward propagation) ***/

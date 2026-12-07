@@ -30,18 +30,18 @@
             b_gyr_cov: 0.0001
             fov_degree:    360.0
             det_range:     100.0
-            extrinsic_est_en:  true      # true: enable the online estimation of IMU-LiDAR extrinsic
+            extrinsic_est_en:  false     # false: lock factory Mid-360s IMU-LiDAR extrinsics (prevents planar/corridor drift)
             extrinsic_T: [ -0.011, -0.02329, 0.04412 ]
             extrinsic_R: [ 1., 0., 0.,
                             0., 1., 0.,
                             0., 0., 1.]
 
         publish:
-            path_en: true                # true: publish Path
-            effect_map_en: false         # true: publish Effects
-            map_en: true                 # true: publish Map cloud
-            scan_publish_en:  true       # false: close all the point cloud output
-            dense_publish_en: true     # false: low down the points number in a global-frame point clouds scan.
+            path_en: false               # false: unused by Nav2/SLAM
+            effect_map_en: false         # false: unused
+            map_en: false                # false: prevents infinite pcl_wait_pub RAM leak & 1 Hz CPU stalls!
+            scan_publish_en:  true       # required true for scan_bodyframe_pub_en
+            dense_publish_en: false      # false: saves CPU on /cloud_registered (/cloud_registered_body stays full-res)
             scan_bodyframe_pub_en: true  # true: output the point cloud scans in IMU-body-frame
 
         pcd_save:
